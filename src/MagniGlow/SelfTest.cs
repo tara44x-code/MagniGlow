@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using System.Diagnostics;
-using System.Threading;
 using System.Collections.Generic;
 using MagniGlow.UI;
 
@@ -179,7 +178,7 @@ namespace MagniGlow
             while (sw.ElapsedMilliseconds < ms)
             {
                 Application.DoEvents();
-                Thread.Sleep(10);
+                System.Threading.Thread.Sleep(10);
             }
         }
 
