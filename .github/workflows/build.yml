@@ -51,7 +51,7 @@ jobs:
           $shots = Join-Path $PWD 'shots-x64'
           $p = Start-Process -FilePath 'out/x64/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
           $code = $p.ExitCode
           Write-Host "exit code: $code"
@@ -65,7 +65,7 @@ jobs:
           $shots = Join-Path $PWD 'shots-x86'
           $p = Start-Process -FilePath 'out/x86/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
           $code = $p.ExitCode
           Write-Host "exit code: $code"

@@ -19,6 +19,46 @@ namespace MagniGlow
     internal static class SelfTest
     {
         private static readonly StringBuilder Out = new StringBuilder();
+        private static string _outFile;
+
+        private static void Flush()
+        {
+            try { lock (Out) File.WriteAllText(_outFile, Out.ToString(), Encoding.UTF8); } catch { /* ignore */ }
+        }
+
+        private static void Step(string name)
+        {
+            Out.AppendLine("[STEP] " + name);
+            Flush();
+        }
+
+        /// <summary>If the test freezes, write where the main thread is stuck and exit.</summary>
+        private static void StartWatchdog(int seconds)
+        {
+            var main = System.Threading.Thread.CurrentThread;
+            var t = new System.Threading.Thread(() =>
+            {
+                System.Threading.Thread.Sleep(seconds * 1000);
+                string stack = "(unavailable)";
+                try
+                {
+#pragma warning disable 618
+                    main.Suspend();
+                    try { stack = new StackTrace(main, true).ToString(); }
+                    finally { main.Resume(); }
+#pragma warning restore 618
+                }
+                catch (Exception ex)
+                {
+                    stack = "stack capture failed: " + ex.Message;
+                }
+                Out.AppendLine("[FAIL] Self-test froze. Main thread stack:");
+                Out.AppendLine(stack);
+                Flush();
+                Environment.Exit(5);
+            }) { IsBackground = true };
+            t.Start();
+        }
         private static int _code;
 
         private static void Ok(string m) => Out.AppendLine("[OK]   " + m);
@@ -43,6 +83,8 @@ namespace MagniGlow
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Neon.InitScale();
+            _outFile = outFile;
+            StartWatchdog(90);
             if (!string.IsNullOrEmpty(shotsDir))
             {
                 try { Directory.CreateDirectory(shotsDir); _shots = shotsDir; } catch { _shots = null; }
@@ -53,14 +95,23 @@ namespace MagniGlow
                            ", OS: " + Environment.OSVersion);
             try
             {
+                Step("TestStrings");
                 TestStrings();
+                Step("TestSettings");
                 TestSettings();
+                Step("TestZoomSteps");
                 TestZoomSteps();
+                Step("TestIcon");
                 TestIcon();
+                Step("TestShapeSizes");
                 TestShapeSizes();
+                Step("TestSprite");
                 TestSprite();
+                Step("TestSettingsForms");
                 TestSettingsForms();
+                Step("TestLens");
                 TestLens();
+                Step("TestTrayApp");
                 TestTrayApp();
             }
             catch (Exception ex)
@@ -220,6 +271,7 @@ namespace MagniGlow
                         f.SelectTab(i);
                         Pump(350);
                         Out.AppendLine("[INFO] " + lang + " " + f.LayoutReport(i));
+                        Flush();
                         Shot(f.Bounds, "settings-" + lang + "-" + i);
                     }
                     f.SelectTab(0);
@@ -454,6 +506,7 @@ namespace MagniGlow
                     Frame = FrameStyle.Animated, FrameThickness = 8, ShowCursor = false
                 };
                 L.Code = "ar";
+                Step("tray: app = new TrayApp");
                 app = new TrayApp(s, true);
                 app.Lens.LockAreaAt(new Point(target.Left + target.Width / 2, target.Top + target.Height / 2));
                 Pump(300);
@@ -462,6 +515,7 @@ namespace MagniGlow
                 app.AdjustWidth(1);
                 Check(s.Width > w0 && s.Height == s.Width, "Ctrl+Alt+→ makes a circle bigger and keeps it round");
 
+                Step("tray: app.ApplyPreset");
                 app.ApplyPreset(0);
                 Pump(200);
                 Check(s.Shape == LensShape.Strip && s.Width == 640 && s.Height == 110 && app.Lens.Width == 640 && app.Lens.Height == 110,
@@ -471,6 +525,7 @@ namespace MagniGlow
                 Check(s.Height > h0 && s.Width == 640, "Ctrl+Alt+↑ changes only the height");
                 app.AdjustHeight(-1);
 
+                Step("tray: app.SetResizeMode");
                 app.SetResizeMode(true);
                 Pump(300);
                 Check(app.Lens.InResizeMode, "Resize mode turns on");
@@ -478,6 +533,7 @@ namespace MagniGlow
                 var withOsd = Rectangle.Union(b, app.OsdWindow.Visible ? app.OsdWindow.Bounds : b);
                 Shot(Rectangle.Inflate(withOsd, 16, 16), "resize-mode-strip");
 
+                Step("tray: foreach ");
                 foreach (LensShape shape in Enum.GetValues(typeof(LensShape)))
                 {
                     s.SwitchShape(shape);
@@ -494,11 +550,13 @@ namespace MagniGlow
                 Pump(200);
                 Check(!app.Lens.InResizeMode, "Resize mode turns off");
 
+                Step("tray: app.Menu.Show");
                 app.Menu.Show(new Point(screen.Left + 420, screen.Top + 30));
                 Pump(400);
                 Shot(app.Menu.Bounds, "tray-menu-ar");
                 app.Menu.Close();
 
+                Step("tray: app.OpenSettings");
                 app.OpenSettings(new Point(screen.Right - Neon.Px(420), screen.Top + 10));
                 Pump(400);
                 Check(app.SettingsWindow != null && app.SettingsWindow.Visible, "Settings window opens from the tray app");
