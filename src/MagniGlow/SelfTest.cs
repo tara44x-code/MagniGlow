@@ -223,13 +223,13 @@ namespace MagniGlow
                 Application.Run();
                 if (error != null) Fail("Lens error: " + error);
                 Check(aliveAtEnd, "Magnifier control alive and visible after 16 setting changes");
-                int frames = lens.Ticks - ticksAtSteady;
+                int steadyFrames = lens.Ticks - ticksAtSteady;
                 double secs = steady.Elapsed.TotalSeconds;
-                double fps = secs > 0 ? frames / secs : 0;
-                double msPerFrame = frames > 0 ? (lens.WorkSeconds - workAtSteady) * 1000 / frames : 0;
+                double fps = secs > 0 ? steadyFrames / secs : 0;
+                double msPerFrame = steadyFrames > 0 ? (lens.WorkSeconds - workAtSteady) * 1000 / steadyFrames : 0;
                 Out.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "[INFO] Steady frame rate: {0:0.0} fps ({1} frames in {2:0.00}s), update work {3:0.00} ms/frame",
-                    fps, frames, secs, msPerFrame));
+                    fps, steadyFrames, secs, msPerFrame));
                 Check(fps >= 5, "Lens keeps updating in steady state");
                 Check(msPerFrame < 8, "Frame update work is light");
                 if (!lens.IsDisposed)
