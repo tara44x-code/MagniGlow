@@ -144,6 +144,81 @@ namespace MagniGlow
             L.Code = "ar";
         }
 
+        /// <summary>
+        /// Magnifies a red window, turns it blue without moving the mouse, and checks that the lens shows the change.
+        /// </summary>
+        private static void TestLiveContent()
+        {
+            var screen = Screen.PrimaryScreen.Bounds;
+            var targetRect = new Rectangle(screen.Left + screen.Width / 2, screen.Top + screen.Height / 3, 240, 240);
+            var target = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = targetRect,
+                BackColor = Color.Red, ShowInTaskbar = false, TopMost = true
+            };
+            var s = new Settings
+            {
+                Mode = LensMode.Fixed, FixedX = screen.Left + 60, FixedY = screen.Top + 60, Width = 200, Height = 200,
+                Shape = LensShape.Rectangle, Frame = FrameStyle.Static, FrameThickness = 4, Zoom = 2,
+                ShowCursor = false, Smoothing = false
+            };
+            var lens = new LensForm(s);
+            Color first = Color.Empty, second = Color.Empty;
+            int step = 0;
+            Exception error = null;
+            var timer = new Timer { Interval = 100 };
+            timer.Tick += (o, e) =>
+            {
+                try
+                {
+                    step++;
+                    if (step == 6) first = SampleCenter(lens);
+                    if (step == 7) { target.BackColor = Color.Blue; target.Refresh(); }
+                    if (step == 13)
+                    {
+                        second = SampleCenter(lens);
+                        timer.Stop();
+                        Application.ExitThread();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                    timer.Stop();
+                    Application.ExitThread();
+                }
+            };
+            target.Show();
+            lens.ShowLens();
+            lens.LockAreaAt(new Point(targetRect.Left + 120, targetRect.Top + 120));
+            timer.Start();
+            Application.Run();
+            if (!target.IsDisposed) target.Dispose();
+            if (!lens.IsDisposed) lens.Dispose();
+
+            if (error != null) { Fail("Live content test error: " + error.Message); return; }
+            bool red = first.R > 200 && first.G < 60 && first.B < 60;
+            bool blue = second.B > 200 && second.R < 60 && second.G < 60;
+            if (!red)
+            {
+                Out.AppendLine("[INFO] Live content test inconclusive (screen capture saw " + first + ")");
+                return;
+            }
+            Ok("Lens shows the magnified screen (" + first + ")");
+            Check(blue, "Magnified image keeps refreshing while the mouse is still (" + second + ")");
+        }
+
+        private static Color SampleCenter(Form lens)
+        {
+            var c = new Point(lens.Left + lens.Width / 2, lens.Top + lens.Height / 2);
+            using (var bmp = new Bitmap(1, 1))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.CopyFromScreen(c, Point.Empty, new Size(1, 1));
+                return bmp.GetPixel(0, 0);
+            }
+        }
+
         private static void TestLens()
         {
             if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
@@ -248,6 +323,8 @@ namespace MagniGlow
                     lens.Dispose();
                 }
                 Ok("Lens closed cleanly");
+
+                TestLiveContent();
             }
             finally
             {

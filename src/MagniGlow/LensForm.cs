@@ -181,6 +181,13 @@ namespace MagniGlow
             return _areaLocked;
         }
 
+        /// <summary>Freezes the magnified area at a given screen point (used by the self-test).</summary>
+        internal void LockAreaAt(Point screenPoint)
+        {
+            _areaCenter = new POINT { X = screenPoint.X, Y = screenPoint.Y };
+            _areaLocked = true;
+        }
+
         // ------------------------------------------------------------------ layout
 
         private int Thickness(int w, int h) => Math.Max(0, Math.Min(_s.FrameThickness, Math.Min(w, h) / 4));
