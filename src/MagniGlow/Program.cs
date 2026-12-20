@@ -14,7 +14,8 @@ namespace MagniGlow
             if (st >= 0)
             {
                 string outFile = st + 1 < args.Length ? args[st + 1] : "selftest.txt";
-                return SelfTest.Run(outFile);
+                string shots = st + 2 < args.Length ? args[st + 2] : null;
+                return SelfTest.Run(outFile, shots);
             }
 
             bool fromStartup = args.Any(a => a.Equals("--startup", StringComparison.OrdinalIgnoreCase));
@@ -25,6 +26,7 @@ namespace MagniGlow
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            UI.Neon.InitScale();
 
             var settings = Settings.Load();
             L.Code = settings.Language;

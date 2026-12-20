@@ -48,7 +48,8 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $PWD 'selftest-x64.txt'
-          $p = Start-Process -FilePath 'out/x64/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $shots = Join-Path $PWD 'shots-x64'
+          $p = Start-Process -FilePath 'out/x64/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
@@ -61,7 +62,8 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $PWD 'selftest-x86.txt'
-          $p = Start-Process -FilePath 'out/x86/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $shots = Join-Path $PWD 'shots-x86'
+          $p = Start-Process -FilePath 'out/x86/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
@@ -83,6 +85,12 @@ jobs:
           path: |
             dist/*.exe
             selftest-*.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots-*/*.png
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

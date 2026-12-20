@@ -9,10 +9,12 @@
     <ApplicationIcon>Resources\MagniGlow.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>MagniGlow</Product>
     <Description>MagniGlow - screen magnifier with a glowing frame</Description>
-    <Copyright>tara44x-code</Copyright>
+    <Copyright>Muhannad Sat Link</Copyright>
+    <Company>Muhannad Sat Link</Company>
+    <Authors>Muhannad Sat Link</Authors>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
   </PropertyGroup>
@@ -24,6 +26,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\MagniGlow.ico" LogicalName="MagniGlow.ico" />
+    <EmbeddedResource Include="Resources\boy.png" LogicalName="boy.png" />
   </ItemGroup>
 
   <ItemGroup>
