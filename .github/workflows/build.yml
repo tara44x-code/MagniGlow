@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  release:
+    types: [ published ]
   pull_request:
   workflow_dispatch:
 
@@ -87,6 +89,13 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/MagniGlow-x64.exe dist/MagniGlow-x86.exe `
-            --title "MagniGlow $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG dist/MagniGlow-x64.exe dist/MagniGlow-x86.exe --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $env:TAG dist/MagniGlow-x64.exe dist/MagniGlow-x86.exe `
+              --title "MagniGlow $env:TAG" --notes-file RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
+          }
+          $global:LASTEXITCODE = 0
