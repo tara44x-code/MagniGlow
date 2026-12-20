@@ -223,13 +223,59 @@ namespace MagniGlow
             Check(ok && transparentCorners == 2, "Animated character: " + frames.Length + " frames, background removed");
         }
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct MSG
+        {
+            public IntPtr hwnd;
+            public int message;
+            public IntPtr wParam, lParam;
+            public int time, x, y;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool PeekMessage(out MSG msg, IntPtr hwnd, int min, int max, int remove);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool TranslateMessage(ref MSG msg);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr DispatchMessage(ref MSG msg);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+
+        /// <summary>Processes messages for a fixed time (never longer), and reports message storms.</summary>
         internal static void Pump(int ms)
         {
             var sw = Stopwatch.StartNew();
+            var counts = new Dictionary<string, int>();
+            int total = 0;
             while (sw.ElapsedMilliseconds < ms)
             {
-                Application.DoEvents();
-                System.Threading.Thread.Sleep(10);
+                if (PeekMessage(out MSG m, IntPtr.Zero, 0, 0, 1))
+                {
+                    total++;
+                    if (total > 2000)
+                    {
+                        var cls = new StringBuilder(64);
+                        GetClassName(m.hwnd, cls, 64);
+                        string key = "0x" + m.message.ToString("X4") + " " + cls;
+                        counts.TryGetValue(key, out int c);
+                        counts[key] = c + 1;
+                    }
+                    TranslateMessage(ref m);
+                    DispatchMessage(ref m);
+                }
+                else
+                {
+                    System.Threading.Thread.Sleep(5);
+                }
+            }
+            if (total > 2000)
+            {
+                Out.AppendLine("[INFO] message storm: " + total + " messages in " + ms + " ms; top: " +
+                               string.Join(", ", counts.OrderByDescending(kv => kv.Value).Take(5).Select(kv => kv.Key + " x" + kv.Value)));
+                Flush();
             }
         }
 
