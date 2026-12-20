@@ -71,6 +71,19 @@ jobs:
           Write-Host "exit code: $code"
           if ($code -ne 0 -and $code -ne 2) { throw "self-test failed ($code)" }
 
+      - name: Print screenshots (for review)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem shots-x64 -Filter *.jpg -ErrorAction SilentlyContinue | ForEach-Object {
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Host "SHOT-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) {
+              Write-Host ("SHOTDATA " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)))
+            }
+            Write-Host "SHOT-END $($_.Name)"
+          }
+
       - name: Package
         shell: pwsh
         run: |
@@ -90,7 +103,7 @@ jobs:
         if: always()
         with:
           name: screenshots
-          path: shots-*/*.png
+          path: shots-*/*.jpg
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

@@ -286,7 +286,13 @@ namespace MagniGlow
                 using (var bmp = new Bitmap(r.Width, r.Height))
                 {
                     using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
-                    bmp.Save(Path.Combine(_shots, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                    var codec = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders()
+                        .First(c => c.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid);
+                    using (var ps = new System.Drawing.Imaging.EncoderParameters(1))
+                    {
+                        ps.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
+                        bmp.Save(Path.Combine(_shots, name + ".jpg"), codec, ps);
+                    }
                 }
             }
             catch (Exception ex)
