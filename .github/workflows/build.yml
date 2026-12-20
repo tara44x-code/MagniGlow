@@ -98,4 +98,3 @@ jobs:
             gh release create $env:TAG dist/MagniGlow-x64.exe dist/MagniGlow-x86.exe `
               --title "MagniGlow $env:TAG" --notes-file RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
           }
-          $global:LASTEXITCODE = 0
