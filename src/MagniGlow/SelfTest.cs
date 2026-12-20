@@ -255,7 +255,6 @@ namespace MagniGlow
                 if (PeekMessage(out MSG m, IntPtr.Zero, 0, 0, 1))
                 {
                     total++;
-                    if (total > 2000)
                     {
                         var cls = new StringBuilder(64);
                         GetClassName(m.hwnd, cls, 64);
@@ -271,9 +270,9 @@ namespace MagniGlow
                     System.Threading.Thread.Sleep(5);
                 }
             }
-            if (total > 2000)
+            if (total > ms / 4)
             {
-                Out.AppendLine("[INFO] message storm: " + total + " messages in " + ms + " ms; top: " +
+                Out.AppendLine("[INFO] busy queue: " + total + " messages in " + ms + " ms; top: " +
                                string.Join(", ", counts.OrderByDescending(kv => kv.Value).Take(5).Select(kv => kv.Key + " x" + kv.Value)));
                 Flush();
             }
