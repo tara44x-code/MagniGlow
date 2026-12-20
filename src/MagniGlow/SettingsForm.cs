@@ -209,7 +209,8 @@ namespace MagniGlow
         {
             var p = new NeonPage(_w);
             p.BeginCard(L.T("CardSize"));
-            var w = p.Add(new NeonSlider(L.T("Width"), Settings.MinSize, Settings.MaxSize, 10, _s.Width, v => v.ToString("0") + " px"));
+            var w = p.Add(new NeonSlider(L.T("Width"), Settings.MinSize, Settings.MaxSize, 10, _s.Width, v => v.ToString("0") + " px")
+                { Hint = "Ctrl+Alt+← →" });
             w.ValueChanged += (o, e) =>
             {
                 if (_loading) return;
@@ -217,21 +218,22 @@ namespace MagniGlow
                 if (Settings.IsSquare(_s.Shape)) _s.Height = _s.Width;
                 Changed();
             };
-            var h = p.Add(new NeonSlider(L.T("Height"), Settings.MinSize, Settings.MaxSize, 10, _s.Height, v => v.ToString("0") + " px"));
+            var h = p.Add(new NeonSlider(L.T("Height"), Settings.MinSize, Settings.MaxSize, 10, _s.Height, v => v.ToString("0") + " px")
+                { Hint = "Ctrl+Alt+↑ ↓" });
             h.ValueChanged += (o, e) =>
             {
                 if (_loading) return;
                 _s.Height = (int)h.Value;
                 Changed();
             };
-            var z = p.Add(new NeonSlider(L.T("Zoom"), Settings.MinZoom, Settings.MaxZoom, 0.25, _s.Zoom, v => v.ToString("0.##") + "x"));
+            var z = p.Add(new NeonSlider(L.T("Zoom"), Settings.MinZoom, Settings.MaxZoom, 0.25, _s.Zoom, v => v.ToString("0.##") + "x")
+                { Hint = "Ctrl+Alt + / -" });
             z.ValueChanged += (o, e) =>
             {
                 if (_loading) return;
                 _s.Zoom = z.Value;
                 Changed();
             };
-            p.Add(new NeonNote(L.T("SizeHint"), p.InnerWidth));
             p.EndCard();
 
             p.BeginCard(L.T("Presets"));
@@ -265,7 +267,7 @@ namespace MagniGlow
                 Text = names[i],
                 Icon = (g, r, c) => Icons.Frame(g, r, c, st)
             }).ToList();
-            var chips = p.Add(new NeonChips(items, 4, 64, (int)_s.Frame));
+            var chips = p.Add(new NeonChips(items, 4, 58, (int)_s.Frame));
             chips.SelectedIndexChanged += (o, e) =>
             {
                 if (_loading || chips.SelectedIndex < 0) return;
@@ -289,7 +291,7 @@ namespace MagniGlow
                 Changed();
             };
             var pal = Palette.Select(pair => new ChipItem { Icon = (g, r, c) => Icons.TwoColors(g, r, pair[0], pair[1]) }).ToList();
-            var palette = p.Add(new NeonChips(pal, 6, 34, -1) { ActionMode = true });
+            var palette = p.Add(new NeonChips(pal, 6, 30, -1) { ActionMode = true });
             palette.ItemClicked += i =>
             {
                 _s.FrameColor1 = Palette[i][0];
@@ -388,7 +390,7 @@ namespace MagniGlow
         private NeonPage BuildAboutPage()
         {
             var p = new NeonPage(_w);
-            p.AddFree(new AboutPanel(), Neon.Px(224));
+            p.AddFree(new AboutPanel(), Neon.Px(204));
             var github = new NeonButton("GitHub", true);
             github.Click += (o, e) =>
             {
@@ -606,13 +608,19 @@ namespace MagniGlow
         {
             base.OnHandleCreated(e);
             try { SetWindowTheme(Handle, "DarkMode_Explorer", null); } catch { /* older Windows */ }
+            // Only ever scroll vertically.
+            AutoScroll = false;
+            HorizontalScroll.Maximum = 0;
+            HorizontalScroll.Enabled = false;
+            HorizontalScroll.Visible = false;
+            AutoScroll = true;
         }
 
         public void BeginCard(string title)
         {
             _cardTop = _y;
             _title = title;
-            _y += title != null ? Neon.Px(42) : Pad;
+            _y += title != null ? Neon.Px(40) : Pad;
         }
 
         public T Add<T>(T c) where T : Control
@@ -865,11 +873,11 @@ namespace MagniGlow
             float tx = L.Rtl ? 0 : bw + Neon.Px(6);
             float tw = Width - bw - Neon.Px(6);
             var version = typeof(AboutPanel).Assembly.GetName().Version;
-            Neon.GradientText(g, "MagniGlow", Neon.Px(30), FontStyle.Bold, new RectangleF(tx, Neon.Px(34), tw, Neon.Px(40)));
-            Neon.Draw(g, L.T("Version") + " " + version.Major + "." + version.Minor + "." + version.Build, Neon.F(9f),
-                new Rectangle((int)tx, Neon.Px(76), (int)tw, Neon.Px(20)), Neon.Muted, Neon.Start);
+            Neon.GradientText(g, "MagniGlow", Neon.Px(30), FontStyle.Bold, new RectangleF(tx, Neon.Px(22), tw, Neon.Px(40)));
+            Neon.Draw(g, L.T("Version") + " " + Neon.Ltr(version.Major + "." + version.Minor + "." + version.Build), Neon.F(9f),
+                new Rectangle((int)tx, Neon.Px(64), (int)tw, Neon.Px(20)), Neon.Muted, Neon.Start);
 
-            var card = new RectangleF(tx, Neon.Px(112), tw, Neon.Px(78));
+            var card = new RectangleF(tx, Neon.Px(100), tw, Neon.Px(78));
             using (var p = Neon.Round(card, Neon.Px(16)))
             {
                 using (var b = Neon.Grad(card, Color.FromArgb(0x24, 0x10, 0x48), Color.FromArgb(0x0E, 0x1E, 0x42), 20)) g.FillPath(b, p);

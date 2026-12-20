@@ -109,16 +109,19 @@ namespace MagniGlow.UI
             }
         }
 
+        /// <summary>Keeps numbers and Latin text (e.g. "640 × 110", "Ctrl+Alt+R") in left-to-right order inside Arabic text.</summary>
+        public static string Ltr(string s) => "\u202A" + s + "\u202C";
+
         public static TextFormatFlags Start =>
-            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine |
+            TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine |
             (Rtl ? TextFormatFlags.Right | TextFormatFlags.RightToLeft : TextFormatFlags.Left);
 
         public static TextFormatFlags End =>
-            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
+            TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             (Rtl ? TextFormatFlags.Left | TextFormatFlags.RightToLeft : TextFormatFlags.Right);
 
         public static TextFormatFlags Center =>
-            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding |
+            TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding |
             TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | (Rtl ? TextFormatFlags.RightToLeft : 0);
 
         public static void Draw(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags flags) =>
@@ -546,7 +549,7 @@ namespace MagniGlow.UI
                     var r1 = new Rectangle((int)r.X, (int)r.Y + Neon.Px(5), (int)r.Width, (int)(r.Height / 2));
                     var r2 = new Rectangle((int)r.X, (int)(r.Y + r.Height / 2), (int)r.Width, (int)(r.Height / 2) - Neon.Px(5));
                     Neon.Draw(g, it.Text, Neon.Semi(9f), r1, tc, Neon.Center);
-                    Neon.Draw(g, it.Sub, Neon.F(8f), r2, Neon.Muted, Neon.Center);
+                    Neon.Draw(g, Neon.Ltr(it.Sub), Neon.F(8f), r2, Neon.Muted, Neon.Center);
                 }
                 else
                 {
@@ -564,6 +567,9 @@ namespace MagniGlow.UI
         private double _value;
         private bool _drag;
 
+        /// <summary>Optional hotkey shown next to the label.</summary>
+        public string Hint { get; set; }
+
         public event EventHandler ValueChanged;
 
         public NeonSlider(string label, double min, double max, double step, double value, Func<double, string> format)
@@ -574,7 +580,7 @@ namespace MagniGlow.UI
             _step = step;
             _format = format ?? (v => v.ToString("0"));
             _value = Snap(value);
-            Height = Neon.Px(52);
+            Height = Neon.Px(50);
             SetStyle(ControlStyles.Selectable, true);
             TabStop = true;
         }
@@ -605,7 +611,7 @@ namespace MagniGlow.UI
             return Math.Max(_min, Math.Min(_max, v));
         }
 
-        private RectangleF TrackRect => new RectangleF(Neon.Px(10), Neon.Px(35), Width - Neon.Px(20), Neon.Px(6));
+        private RectangleF TrackRect => new RectangleF(Neon.Px(10), Neon.Px(34), Width - Neon.Px(20), Neon.Px(6));
 
         private void SetFromX(int x)
         {
@@ -674,7 +680,22 @@ namespace MagniGlow.UI
         {
             var head = new Rectangle(Neon.Px(4), 0, Width - Neon.Px(8), Neon.Px(24));
             Neon.Draw(g, Text, Font, head, Neon.Text, Neon.Start);
-            Neon.Draw(g, _format(_value), Neon.Semi(9.5f), head, Neon.Cyan, Neon.End);
+            Neon.Draw(g, Neon.Ltr(_format(_value)), Neon.Semi(9.5f), head, Neon.Cyan, Neon.End);
+            if (!string.IsNullOrEmpty(Hint))
+            {
+                var hf = Neon.F(7.5f, FontStyle.Regular, "Consolas");
+                int lw = TextRenderer.MeasureText(g, Text, Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                int hw = TextRenderer.MeasureText(g, Hint, hf, Size.Empty, TextFormatFlags.NoPadding).Width + Neon.Px(12);
+                var hr = new RectangleF(head.X + lw + Neon.Px(8), Neon.Px(4), hw, Neon.Px(17));
+                if (Neon.Rtl) hr.X = head.Right - lw - Neon.Px(8) - hw;
+                using (var p = Neon.Round(hr, hr.Height / 2))
+                {
+                    using (var b = new SolidBrush(Neon.Card2)) g.FillPath(b, p);
+                    using (var pen = new Pen(Neon.A(Neon.Cyan, 70), 1f)) g.DrawPath(pen, p);
+                }
+                TextRenderer.DrawText(g, Hint, hf, Rectangle.Round(hr), Neon.Muted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            }
 
             var t = TrackRect;
             using (var p = Neon.Round(t, t.Height / 2))
@@ -842,12 +863,12 @@ namespace MagniGlow.UI
         {
             _rows = rows;
             Cursor = Cursors.Default;
-            Height = rows.Count * Neon.Px(27);
+            Height = rows.Count * Neon.Px(24);
         }
 
         protected override void Draw(Graphics g)
         {
-            int rh = Neon.Px(27);
+            int rh = Neon.Px(24);
             for (int i = 0; i < _rows.Count; i++)
             {
                 int y = i * rh;
@@ -860,7 +881,7 @@ namespace MagniGlow.UI
                     using (var pen = new Pen(Neon.A(Neon.Cyan, 110), 1f)) g.DrawPath(pen, p);
                 }
                 TextRenderer.DrawText(g, _rows[i].Value, keyFont, Rectangle.Round(kr), Neon.Cyan,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 var tr = M(new Rectangle(Neon.Px(2), y, (int)(Width - kr.Width - Neon.Px(14)), rh));
                 Neon.Draw(g, _rows[i].Key, Neon.F(9f), tr, Neon.Text, Neon.Start);
             }

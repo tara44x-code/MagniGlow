@@ -119,7 +119,7 @@ namespace MagniGlow
             ["Developer"] = new[] { "تطوير", "Developed by" },
             ["DeveloperName"] = new[] { "مهند سات لنك", "Muhannad Sat Link" },
             ["Version"] = new[] { "الإصدار", "Version" },
-            ["OsdResize"] = new[] { "اسحب الحواف لتغيير الحجم  •  Esc أو نقرتين للإنهاء", "Drag the edges to resize  •  Esc or double-click to finish" },
+            ["OsdResize"] = new[] { "اسحب الحواف لتغيير الحجم  •  Shift للحفاظ على النسبة  •  Esc للإنهاء", "Drag the edges to resize  •  Shift keeps proportions  •  Esc to finish" },
             ["OsdDone"] = new[] { "تم حفظ الحجم", "Size saved" },
             ["OsdPinned"] = new[] { "العدسة مثبّتة", "Lens pinned" },
             ["OsdUnpinned"] = new[] { "العدسة غير مثبّتة", "Lens unpinned" },

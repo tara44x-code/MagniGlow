@@ -192,6 +192,7 @@ namespace MagniGlow
             _lens.ApplySettings(_s);
             UpdateTrayText();
             ScheduleSave();
+            if (_lens.InResizeMode) Osd(SizeText(), L.T("OsdResize"), 0);
         }
 
         /// <summary>Applies settings changed by a hotkey or the menu, and refreshes the settings window.</summary>
@@ -220,7 +221,7 @@ namespace MagniGlow
         }
 
         private string SizeText() =>
-            _s.Width + " × " + (Settings.IsSquare(_s.Shape) ? _s.Width : _s.Height);
+            Neon.Ltr(_s.Width + " × " + (Settings.IsSquare(_s.Shape) ? _s.Width : _s.Height));
 
         private void ToggleVisible()
         {
@@ -295,7 +296,7 @@ namespace MagniGlow
             UpdateTrayText();
             ScheduleSave();
             SyncSettingsForm();
-            Osd(L.T("Zoom") + "  " + _s.Zoom.ToString("0.##") + "x");
+            Osd(L.T("Zoom") + "  " + Neon.Ltr(_s.Zoom.ToString("0.##") + "x"));
         }
 
         private void ResizeLens(double factor)
@@ -504,7 +505,7 @@ namespace MagniGlow
             {
                 int idx = i;
                 presets.DropDownItems.Add(Item(L.T(Presets[i].Key), () => ApplyPreset(idx), false,
-                    Presets[i].Width + "×" + Presets[i].Height));
+                    Presets[i].Width + " × " + Presets[i].Height));
             }
             StyleDropDown(presets);
             _menu.Items.Add(presets);
@@ -533,7 +534,7 @@ namespace MagniGlow
         private static ToolStripMenuItem Item(string text, Action action, bool isChecked = false, string keys = null)
         {
             var item = new ToolStripMenuItem(text) { Checked = isChecked, Padding = new Padding(4, 3, 4, 3) };
-            if (keys != null) item.ShortcutKeyDisplayString = keys;
+            if (keys != null) item.ShortcutKeyDisplayString = Neon.Ltr(keys);
             item.Click += (o, e) => action();
             return item;
         }

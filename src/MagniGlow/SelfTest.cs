@@ -576,7 +576,7 @@ namespace MagniGlow
                 {
                     FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual,
                     Bounds = new Rectangle(screen.Left + screen.Width / 2 - 260, screen.Bottom - 200, 520, 160),
-                    BackColor = Color.White, ShowInTaskbar = false
+                    BackColor = Color.White, ShowInTaskbar = false, TopMost = true
                 };
                 var font = new Font("Segoe UI", 20f, FontStyle.Bold);
                 target.Paint += (o, e) =>
