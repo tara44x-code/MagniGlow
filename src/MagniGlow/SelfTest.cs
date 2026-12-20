@@ -169,7 +169,8 @@ namespace MagniGlow
                 var colors = (ColorMode[])Enum.GetValues(typeof(ColorMode));
                 bool aliveAtEnd = false;
                 int ticksAtSteady = 0;
-                double workAtSteady = 0;
+                double workAtSteady = 0, srcAtSteady = 0, invAtSteady = 0;
+                int callsAtSteady = 0;
                 var steady = new System.Diagnostics.Stopwatch();
                 timer.Tick += (o, e) =>
                 {
@@ -186,6 +187,9 @@ namespace MagniGlow
                                 lens.ApplySettings(s);
                                 ticksAtSteady = lens.Ticks;
                                 workAtSteady = lens.WorkSeconds;
+                                srcAtSteady = lens.SourceSeconds;
+                                invAtSteady = lens.InvalidateSeconds;
+                                callsAtSteady = lens.SourceCalls;
                                 steady.Start();
                             }
                             if (step >= 31)
@@ -230,6 +234,11 @@ namespace MagniGlow
                 Out.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "[INFO] Steady frame rate: {0:0.0} fps ({1} frames in {2:0.00}s), update work {3:0.00} ms/frame",
                     fps, steadyFrames, secs, msPerFrame));
+                if (steadyFrames > 0)
+                    Out.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "[INFO] per frame: source {0:0.00} ms ({1} MagSetWindowSource calls), invalidate {2:0.00} ms",
+                        (lens.SourceSeconds - srcAtSteady) * 1000 / steadyFrames, lens.SourceCalls - callsAtSteady,
+                        (lens.InvalidateSeconds - invAtSteady) * 1000 / steadyFrames));
                 Check(fps >= 5, "Lens keeps updating in steady state");
                 Check(msPerFrame < 8, "Frame update work is light");
                 if (!lens.IsDisposed)

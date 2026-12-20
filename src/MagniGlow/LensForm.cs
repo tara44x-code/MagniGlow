@@ -32,6 +32,8 @@ namespace MagniGlow
         private POINT _areaCenter;
         private ColorMode? _appliedColors;
         private bool? _appliedSmoothing;
+        private RECT _lastSource;
+        private bool _sourceValid;
 
         public event EventHandler MenuRequested;
         public event EventHandler PinToggleRequested;
@@ -65,6 +67,9 @@ namespace MagniGlow
         public int Ticks => _ticks;
         /// <summary>Total time spent inside the frame update (for diagnostics).</summary>
         public double WorkSeconds { get; private set; }
+        public double SourceSeconds { get; private set; }
+        public double InvalidateSeconds { get; private set; }
+        public int SourceCalls { get; private set; }
         public bool AreaLocked => _areaLocked;
 
         protected override bool ShowWithoutActivation => true;
@@ -121,6 +126,7 @@ namespace MagniGlow
 
             _appliedColors = null;
             _appliedSmoothing = null;
+            _sourceValid = false;
             ApplyTransform();
             UpdateRegions();
         }
@@ -366,7 +372,12 @@ namespace MagniGlow
             top = Math.Max(vs.Top, Math.Min(top, vs.Bottom - sh));
 
             var rect = new RECT { Left = left, Top = top, Right = left + sw, Bottom = top + sh };
+            if (_sourceValid && rect.Left == _lastSource.Left && rect.Top == _lastSource.Top &&
+                rect.Right == _lastSource.Right && rect.Bottom == _lastSource.Bottom) return;
             MagSetWindowSource(_mag, rect);
+            SourceCalls++;
+            _lastSource = rect;
+            _sourceValid = true;
         }
 
         // ------------------------------------------------------------------ animation loop
@@ -403,8 +414,13 @@ namespace MagniGlow
                 SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
             }
 
+            double t0 = _clock.Elapsed.TotalSeconds;
             UpdateSource(_areaLocked ? _areaCenter : p);
+            double t1 = _clock.Elapsed.TotalSeconds;
             InvalidateRect(_mag, IntPtr.Zero, true);
+            double t2 = _clock.Elapsed.TotalSeconds;
+            SourceSeconds += t1 - t0;
+            InvalidateSeconds += t2 - t1;
 
             if (_s.Frame != FrameStyle.Static && _s.FrameThickness > 0)
             {
