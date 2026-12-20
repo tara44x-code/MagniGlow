@@ -536,6 +536,7 @@ namespace MagniGlow
                 Step("tray: foreach ");
                 foreach (LensShape shape in Enum.GetValues(typeof(LensShape)))
                 {
+                    Step("tray: shape " + shape);
                     s.SwitchShape(shape);
                     if (shape == LensShape.Strip) { s.Width = 640; s.Height = 110; }
                     app.Apply();

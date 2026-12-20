@@ -121,7 +121,6 @@ namespace MagniGlow
         private void ShowLens()
         {
             _lens.ShowLens();
-            _lens.ExcludeWindow(_osd.Handle);
         }
 
         // ------------------------------------------------------------------ hotkeys
@@ -218,7 +217,6 @@ namespace MagniGlow
         {
             Rectangle anchor = _lens.Visible ? _lens.Bounds : new Rectangle(Cursor.Position, new Size(1, 1));
             _osd.ShowAt(title, sub, anchor, ms);
-            if (_lens.IsHandleCreated) _lens.ExcludeWindow(_osd.Handle);
         }
 
         private string SizeText() =>
