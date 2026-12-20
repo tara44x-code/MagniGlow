@@ -697,7 +697,7 @@ namespace MagniGlow
                     g.FillPath(b, bp);
                 var tr = new Rectangle((int)r.X + Pad + Neon.Px(12), (int)r.Y + Neon.Px(8), (int)r.Width - 2 * Pad - Neon.Px(12), Neon.Px(28));
                 if (L.Rtl) tr.X = (int)r.X + Pad;
-                Neon.Text(g, _titles[i], Neon.Semi(10.5f), tr, Neon.Text, Neon.Start);
+                Neon.Draw(g, _titles[i], Neon.Semi(10.5f), tr, Neon.Text, Neon.Start);
             }
         }
     }
@@ -761,7 +761,7 @@ namespace MagniGlow
             int textW = Width - Neon.Px(124) - Neon.Px(30);
             float x0 = L.Rtl ? Width - Neon.Px(18) - textW : Neon.Px(18);
             Neon.GradientText(g, "MagniGlow", Neon.Px(26), FontStyle.Bold, new RectangleF(x0, Neon.Px(10), textW, Neon.Px(36)));
-            Neon.Text(g, L.T("Tagline"), Neon.F(9f), new Rectangle((int)x0, Neon.Px(46), textW, Neon.Px(18)), Neon.Muted, Neon.Start);
+            Neon.Draw(g, L.T("Tagline"), Neon.F(9f), new Rectangle((int)x0, Neon.Px(46), textW, Neon.Px(18)), Neon.Muted, Neon.Start);
 
             // live status pills
             var pills = new List<Tuple<Color?, string>>
@@ -792,7 +792,7 @@ namespace MagniGlow
                     using (var b = new SolidBrush(pill.Item1.Value)) g.FillEllipse(b, dot);
                     textRect = Rectangle.Round(L.Rtl ? new RectangleF(pr.X, pr.Y, pr.Width - Neon.Px(14), ph) : new RectangleF(pr.X + Neon.Px(14), pr.Y, pr.Width - Neon.Px(14), ph));
                 }
-                Neon.Text(g, pill.Item2, pf, textRect, Neon.Text, Neon.Center);
+                Neon.Draw(g, pill.Item2, pf, textRect, Neon.Text, Neon.Center);
                 px += (L.Rtl ? -1 : 1) * (pw + Neon.Px(6));
             }
 
@@ -805,13 +805,13 @@ namespace MagniGlow
             if (L.Rtl)
             {
                 var lr = new Rectangle((int)(x0 + textW - lw), dy, lw, dh);
-                Neon.Text(g, label, lf, lr, Neon.Muted, Neon.Start);
-                Neon.Text(g, L.T("DeveloperName"), nf, new Rectangle((int)x0, dy, textW - lw, dh), Neon.Cyan, Neon.Start);
+                Neon.Draw(g, label, lf, lr, Neon.Muted, Neon.Start);
+                Neon.Draw(g, L.T("DeveloperName"), nf, new Rectangle((int)x0, dy, textW - lw, dh), Neon.Cyan, Neon.Start);
             }
             else
             {
-                Neon.Text(g, label, lf, new Rectangle((int)x0, dy, lw, dh), Neon.Muted, Neon.Start);
-                Neon.Text(g, L.T("DeveloperName"), nf, new Rectangle((int)x0 + lw, dy, textW - lw, dh), Neon.Cyan, Neon.Start);
+                Neon.Draw(g, label, lf, new Rectangle((int)x0, dy, lw, dh), Neon.Muted, Neon.Start);
+                Neon.Draw(g, L.T("DeveloperName"), nf, new Rectangle((int)x0 + lw, dy, textW - lw, dh), Neon.Cyan, Neon.Start);
             }
         }
 
@@ -866,7 +866,7 @@ namespace MagniGlow
             float tw = Width - bw - Neon.Px(6);
             var version = typeof(AboutPanel).Assembly.GetName().Version;
             Neon.GradientText(g, "MagniGlow", Neon.Px(30), FontStyle.Bold, new RectangleF(tx, Neon.Px(34), tw, Neon.Px(40)));
-            Neon.Text(g, L.T("Version") + " " + version.Major + "." + version.Minor + "." + version.Build, Neon.F(9f),
+            Neon.Draw(g, L.T("Version") + " " + version.Major + "." + version.Minor + "." + version.Build, Neon.F(9f),
                 new Rectangle((int)tx, Neon.Px(76), (int)tw, Neon.Px(20)), Neon.Muted, Neon.Start);
 
             var card = new RectangleF(tx, Neon.Px(112), tw, Neon.Px(78));
@@ -878,7 +878,7 @@ namespace MagniGlow
                     g.DrawPath(pen, p);
             }
             var inner = RectangleF.Inflate(card, -Neon.Px(14), 0);
-            Neon.Text(g, L.T("Developer"), Neon.F(8.5f), new Rectangle((int)inner.X, (int)card.Y + Neon.Px(10), (int)inner.Width, Neon.Px(18)), Neon.Muted, Neon.Start);
+            Neon.Draw(g, L.T("Developer"), Neon.F(8.5f), new Rectangle((int)inner.X, (int)card.Y + Neon.Px(10), (int)inner.Width, Neon.Px(18)), Neon.Muted, Neon.Start);
             Neon.GradientText(g, L.T("DeveloperName"), Neon.Px(L.Rtl ? 22 : 18), FontStyle.Bold,
                 new RectangleF(inner.X, card.Y + Neon.Px(30), inner.Width, Neon.Px(38)));
         }

@@ -121,7 +121,7 @@ namespace MagniGlow.UI
             TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding |
             TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | (Rtl ? TextFormatFlags.RightToLeft : 0);
 
-        public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags flags) =>
+        public static void Draw(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags flags) =>
             TextRenderer.DrawText(g, s, f, r, c, flags);
 
         /// <summary>Draws text filled with a cyan → magenta gradient (used for titles).</summary>
@@ -296,7 +296,7 @@ namespace MagniGlow.UI
             g.FillEllipse(Brushes.White, kr);
 
             var tr = M(new Rectangle(0, 0, Width - sw - Neon.Px(14), Height));
-            Neon.Text(g, Text, Font, tr, Neon.Text, Neon.Start);
+            Neon.Draw(g, Text, Font, tr, Neon.Text, Neon.Start);
         }
     }
 
@@ -398,7 +398,7 @@ namespace MagniGlow.UI
                     using (var b = new SolidBrush(Neon.A(Color.White, 18)))
                         g.FillPath(b, p);
                 }
-                Neon.Text(g, _items[i], sel ? Neon.Semi(9.5f) : Font, Rectangle.Round(r), sel ? Color.White : Neon.Muted, Neon.Center);
+                Neon.Draw(g, _items[i], sel ? Neon.Semi(9.5f) : Font, Rectangle.Round(r), sel ? Color.White : Neon.Muted, Neon.Center);
             }
         }
     }
@@ -538,19 +538,19 @@ namespace MagniGlow.UI
                     {
                         var tr = new Rectangle((int)r.X + Neon.Px(2), (int)(ir.Bottom + Neon.Px(2)), (int)r.Width - Neon.Px(4),
                             (int)(r.Bottom - ir.Bottom - Neon.Px(6)));
-                        Neon.Text(g, it.Text, Neon.F(8.5f), tr, tc, Neon.Center);
+                        Neon.Draw(g, it.Text, Neon.F(8.5f), tr, tc, Neon.Center);
                     }
                 }
                 else if (!string.IsNullOrEmpty(it.Sub))
                 {
                     var r1 = new Rectangle((int)r.X, (int)r.Y + Neon.Px(5), (int)r.Width, (int)(r.Height / 2));
                     var r2 = new Rectangle((int)r.X, (int)(r.Y + r.Height / 2), (int)r.Width, (int)(r.Height / 2) - Neon.Px(5));
-                    Neon.Text(g, it.Text, Neon.Semi(9f), r1, tc, Neon.Center);
-                    Neon.Text(g, it.Sub, Neon.F(8f), r2, Neon.Muted, Neon.Center);
+                    Neon.Draw(g, it.Text, Neon.Semi(9f), r1, tc, Neon.Center);
+                    Neon.Draw(g, it.Sub, Neon.F(8f), r2, Neon.Muted, Neon.Center);
                 }
                 else
                 {
-                    Neon.Text(g, it.Text, sel ? Neon.Semi(9f) : Neon.F(9f), Rectangle.Round(r), tc, Neon.Center);
+                    Neon.Draw(g, it.Text, sel ? Neon.Semi(9f) : Neon.F(9f), Rectangle.Round(r), tc, Neon.Center);
                 }
             }
         }
@@ -673,8 +673,8 @@ namespace MagniGlow.UI
         protected override void Draw(Graphics g)
         {
             var head = new Rectangle(Neon.Px(4), 0, Width - Neon.Px(8), Neon.Px(24));
-            Neon.Text(g, Text, Font, head, Neon.Text, Neon.Start);
-            Neon.Text(g, _format(_value), Neon.Semi(9.5f), head, Neon.Cyan, Neon.End);
+            Neon.Draw(g, Text, Font, head, Neon.Text, Neon.Start);
+            Neon.Draw(g, _format(_value), Neon.Semi(9.5f), head, Neon.Cyan, Neon.End);
 
             var t = TrackRect;
             using (var p = Neon.Round(t, t.Height / 2))
@@ -753,7 +753,7 @@ namespace MagniGlow.UI
                         g.DrawPath(pen, p);
                 }
             }
-            Neon.Text(g, Text, Neon.Semi(9.75f), Rectangle.Round(r), Color.White, Neon.Center);
+            Neon.Draw(g, Text, Neon.Semi(9.75f), Rectangle.Round(r), Color.White, Neon.Center);
         }
     }
 
@@ -807,7 +807,7 @@ namespace MagniGlow.UI
             using (var b = new SolidBrush(_color)) g.FillEllipse(b, sw);
             g.DrawEllipse(Pens.White, sw);
             var tr = M(new Rectangle(Neon.Px(14), 0, (int)(Width - d - Neon.Px(30)), Height));
-            Neon.Text(g, Text, Font, tr, Neon.Text, Neon.Start);
+            Neon.Draw(g, Text, Font, tr, Neon.Text, Neon.Start);
         }
     }
 
@@ -829,7 +829,7 @@ namespace MagniGlow.UI
         {
             var flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding |
                         (Neon.Rtl ? TextFormatFlags.RightToLeft | TextFormatFlags.Right : TextFormatFlags.Left);
-            Neon.Text(g, Text, Font, new Rectangle(Neon.Px(4), Neon.Px(3), Width - Neon.Px(8), Height - Neon.Px(3)), Neon.Muted, flags);
+            Neon.Draw(g, Text, Font, new Rectangle(Neon.Px(4), Neon.Px(3), Width - Neon.Px(8), Height - Neon.Px(3)), Neon.Muted, flags);
         }
     }
 
@@ -862,7 +862,7 @@ namespace MagniGlow.UI
                 TextRenderer.DrawText(g, _rows[i].Value, keyFont, Rectangle.Round(kr), Neon.Cyan,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 var tr = M(new Rectangle(Neon.Px(2), y, (int)(Width - kr.Width - Neon.Px(14)), rh));
-                Neon.Text(g, _rows[i].Key, Neon.F(9f), tr, Neon.Text, Neon.Start);
+                Neon.Draw(g, _rows[i].Key, Neon.F(9f), tr, Neon.Text, Neon.Start);
             }
         }
     }
@@ -1050,7 +1050,7 @@ namespace MagniGlow.UI
                 var ir = RectangleF.Inflate(pill, -Neon.Px(11), -Neon.Px(4));
                 _icons[i](g, ir, sel ? Color.White : Neon.Muted);
                 var tr = new Rectangle((int)s.X, (int)(pill.Bottom + Neon.Px(2)), (int)s.Width, Neon.Px(18));
-                Neon.Text(g, _labels[i], sel ? Neon.Semi(8.5f) : Neon.F(8.5f), tr, sel ? Neon.Cyan : Neon.Muted, Neon.Center);
+                Neon.Draw(g, _labels[i], sel ? Neon.Semi(8.5f) : Neon.F(8.5f), tr, sel ? Neon.Cyan : Neon.Muted, Neon.Center);
             }
         }
     }
