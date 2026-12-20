@@ -522,6 +522,41 @@ namespace MagniGlow
             }
         }
 
+        /// <summary>Runs timed steps inside a real message loop (Application.Run), like the real program.</summary>
+        private static void RunScript(List<KeyValuePair<int, Action>> steps)
+        {
+            int index = 0;
+            var clock = Stopwatch.StartNew();
+            long due = steps.Count > 0 ? steps[0].Key : 0;
+            Exception error = null;
+            var timer = new Timer { Interval = 20 };
+            timer.Tick += (o, e) =>
+            {
+                if (clock.ElapsedMilliseconds < due) return;
+                try
+                {
+                    steps[index].Value();
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                    index = steps.Count;
+                }
+                index++;
+                if (index >= steps.Count)
+                {
+                    timer.Stop();
+                    Application.ExitThread();
+                    return;
+                }
+                due = clock.ElapsedMilliseconds + steps[index].Key;
+            };
+            timer.Start();
+            Application.Run();
+            timer.Dispose();
+            if (error != null) Fail("Script step error: " + error);
+        }
+
         private static void TestTrayApp()
         {
             if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess) return;
@@ -537,11 +572,10 @@ namespace MagniGlow
                     Bounds = new Rectangle(screen.Left + screen.Width / 2 - 260, screen.Bottom - 200, 520, 160),
                     BackColor = Color.White, ShowInTaskbar = false
                 };
+                var font = new Font("Segoe UI", 20f, FontStyle.Bold);
                 target.Paint += (o, e) =>
-                {
-                    TextRenderer.DrawText(e.Graphics, "20/12/2026   1,234,567", new Font("Segoe UI", 20f, FontStyle.Bold),
-                        target.ClientRectangle, Color.FromArgb(20, 20, 60), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                };
+                    TextRenderer.DrawText(e.Graphics, "20/12/2026   1,234,567", font, target.ClientRectangle,
+                        Color.FromArgb(20, 20, 60), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 target.Show();
 
                 var s = new Settings
@@ -551,67 +585,82 @@ namespace MagniGlow
                     Frame = FrameStyle.Animated, FrameThickness = 8, ShowCursor = false
                 };
                 L.Code = "ar";
-                Step("tray: app = new TrayApp");
+                Step("tray: create");
                 app = new TrayApp(s, true);
-                app.Lens.LockAreaAt(new Point(target.Left + target.Width / 2, target.Top + target.Height / 2));
-                Pump(300);
+                var a = app;
+                a.Lens.LockAreaAt(new Point(target.Left + target.Width / 2, target.Top + target.Height / 2));
 
-                int w0 = s.Width;
-                app.AdjustWidth(1);
-                Check(s.Width > w0 && s.Height == s.Width, "Ctrl+Alt+→ makes a circle bigger and keeps it round");
+                var steps = new List<KeyValuePair<int, Action>>();
+                void Add(int delay, string name, Action act) =>
+                    steps.Add(new KeyValuePair<int, Action>(delay, () => { Step("tray: " + name); act(); }));
 
-                Step("tray: app.ApplyPreset");
-                app.ApplyPreset(0);
-                Pump(200);
-                Check(s.Shape == LensShape.Strip && s.Width == 640 && s.Height == 110 && app.Lens.Width == 640 && app.Lens.Height == 110,
-                    "Preset 'text line' gives a 640×110 reading strip");
-                int h0 = s.Height;
-                app.AdjustHeight(1);
-                Check(s.Height > h0 && s.Width == 640, "Ctrl+Alt+↑ changes only the height");
-                app.AdjustHeight(-1);
-
-                Step("tray: app.SetResizeMode");
-                app.SetResizeMode(true);
-                Pump(300);
-                Check(app.Lens.InResizeMode, "Resize mode turns on");
-                var b = app.Lens.Bounds;
-                var withOsd = Rectangle.Union(b, app.OsdWindow.Visible ? app.OsdWindow.Bounds : b);
-                Shot(Rectangle.Inflate(withOsd, 16, 16), "resize-mode-strip");
-
-                Step("tray: foreach ");
+                int w0 = 0, h0 = 0;
+                Add(300, "width", () => { w0 = s.Width; a.AdjustWidth(1); });
+                Add(150, "check width", () => Check(s.Width > w0 && s.Height == s.Width, "Ctrl+Alt+→ makes a circle bigger and keeps it round"));
+                Add(100, "preset", () => a.ApplyPreset(0));
+                Add(250, "check preset", () =>
+                {
+                    Check(s.Shape == LensShape.Strip && s.Width == 640 && s.Height == 110 && a.Lens.Width == 640 && a.Lens.Height == 110,
+                        "Preset 'text line' gives a 640×110 reading strip");
+                    h0 = s.Height;
+                    a.AdjustHeight(1);
+                });
+                Add(150, "check height", () =>
+                {
+                    Check(s.Height > h0 && s.Width == 640, "Ctrl+Alt+↑ changes only the height");
+                    a.AdjustHeight(-1);
+                });
+                Add(150, "resize on", () => a.SetResizeMode(true));
+                Add(350, "resize shot", () =>
+                {
+                    Check(a.Lens.InResizeMode, "Resize mode turns on");
+                    var b = a.Lens.Bounds;
+                    var both = Rectangle.Union(b, a.OsdWindow.Visible ? a.OsdWindow.Bounds : b);
+                    Shot(Rectangle.Inflate(both, 16, 16), "resize-mode-strip");
+                });
                 foreach (LensShape shape in Enum.GetValues(typeof(LensShape)))
                 {
-                    Step("tray: shape " + shape);
-                    s.SwitchShape(shape);
-                    if (shape == LensShape.Strip) { s.Width = 640; s.Height = 110; }
-                    app.Apply();
-                    Pump(250);
-                    b = app.Lens.Bounds;
-                    Shot(Rectangle.Inflate(b, 12, 12), "shape-" + shape);
-                    bool sizeOk = Settings.IsSquare(shape) ? app.Lens.Width == app.Lens.Height : true;
-                    if (!sizeOk) Fail("Shape " + shape + " should be square");
+                    var sh = shape;
+                    Add(100, "shape " + sh, () =>
+                    {
+                        s.SwitchShape(sh);
+                        if (sh == LensShape.Strip) { s.Width = 640; s.Height = 110; }
+                        a.Apply();
+                    });
+                    Add(300, "shot " + sh, () =>
+                    {
+                        Shot(Rectangle.Inflate(a.Lens.Bounds, 12, 12), "shape-" + sh);
+                        if (Settings.IsSquare(sh) && a.Lens.Width != a.Lens.Height) Fail("Shape " + sh + " should be square");
+                    });
                 }
-                Ok("All " + Enum.GetValues(typeof(LensShape)).Length + " lens shapes render in resize mode");
-                app.SetResizeMode(false);
-                Pump(200);
-                Check(!app.Lens.InResizeMode, "Resize mode turns off");
+                Add(100, "resize off", () => a.SetResizeMode(false));
+                Add(250, "check resize off", () =>
+                {
+                    Ok("All " + Enum.GetValues(typeof(LensShape)).Length + " lens shapes render in resize mode");
+                    Check(!a.Lens.InResizeMode, "Resize mode turns off");
+                    a.Menu.Show(new Point(screen.Left + 420, screen.Top + 30));
+                });
+                Add(450, "menu shot", () =>
+                {
+                    Shot(a.Menu.Bounds, "tray-menu-ar");
+                    a.Menu.Close();
+                    a.OpenSettings(new Point(screen.Right - Neon.Px(420), screen.Top + 10));
+                });
+                Add(450, "settings", () =>
+                {
+                    Check(a.SettingsWindow != null && a.SettingsWindow.Visible, "Settings window opens from the tray app");
+                    a.SettingsWindow.SelectTab(1);
+                });
+                Add(200, "preset from window", () => a.ApplyPreset(1));
+                Add(400, "settings shot", () =>
+                {
+                    Shot(a.SettingsWindow.Bounds, "settings-live-after-preset");
+                    Check(s.Shape == LensShape.Pill, "Preset from the settings window applies");
+                    a.Shutdown();
+                });
 
-                Step("tray: app.Menu.Show");
-                app.Menu.Show(new Point(screen.Left + 420, screen.Top + 30));
-                Pump(400);
-                Shot(app.Menu.Bounds, "tray-menu-ar");
-                app.Menu.Close();
-
-                Step("tray: app.OpenSettings");
-                app.OpenSettings(new Point(screen.Right - Neon.Px(420), screen.Top + 10));
-                Pump(400);
-                Check(app.SettingsWindow != null && app.SettingsWindow.Visible, "Settings window opens from the tray app");
-                app.SettingsWindow.SelectTab(1);
-                Pump(200);
-                app.ApplyPreset(1);
-                Pump(300);
-                Shot(app.SettingsWindow.Bounds, "settings-live-after-preset");
-                Check(s.Shape == LensShape.Pill, "Preset from the settings window applies");
+                RunScript(steps);
+                Ok("Tray app ran inside a real message loop without freezing");
             }
             catch (Exception ex)
             {
@@ -620,7 +669,7 @@ namespace MagniGlow
             finally
             {
                 app?.Shutdown();
-                target?.Dispose();
+                if (target != null && !target.IsDisposed) target.Dispose();
                 NativeMethods.MagUninitialize();
             }
         }
