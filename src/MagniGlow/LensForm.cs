@@ -63,6 +63,8 @@ namespace MagniGlow
 
         public IntPtr MagnifierHandle => _mag;
         public int Ticks => _ticks;
+        /// <summary>Total time spent inside the frame update (for diagnostics).</summary>
+        public double WorkSeconds { get; private set; }
         public bool AreaLocked => _areaLocked;
 
         protected override bool ShowWithoutActivation => true;
@@ -409,6 +411,8 @@ namespace MagniGlow
                 _phase = (_phase + dt * _s.AnimationSpeed * 0.08) % 1.0;
                 if ((_ticks & 1) == 0) Invalidate();
             }
+
+            WorkSeconds += _clock.Elapsed.TotalSeconds - now;
         }
 
         // ------------------------------------------------------------------ frame painting

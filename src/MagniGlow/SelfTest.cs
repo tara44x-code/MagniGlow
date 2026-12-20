@@ -167,11 +167,35 @@ namespace MagniGlow
                 var shapes = (LensShape[])Enum.GetValues(typeof(LensShape));
                 var frames = (FrameStyle[])Enum.GetValues(typeof(FrameStyle));
                 var colors = (ColorMode[])Enum.GetValues(typeof(ColorMode));
+                bool aliveAtEnd = false;
+                int ticksAtSteady = 0;
+                double workAtSteady = 0;
+                var steady = new System.Diagnostics.Stopwatch();
                 timer.Tick += (o, e) =>
                 {
                     try
                     {
                         step++;
+                        if (step > 16)
+                        {
+                            // Steady phase: no setting changes, measure the real frame rate.
+                            if (step == 17)
+                            {
+                                s.Mode = LensMode.Follow; s.Frame = FrameStyle.Animated; s.FrameThickness = 6;
+                                s.Shape = LensShape.Circle; s.Width = 320; s.Zoom = 2; s.Colors = ColorMode.Normal;
+                                lens.ApplySettings(s);
+                                ticksAtSteady = lens.Ticks;
+                                workAtSteady = lens.WorkSeconds;
+                                steady.Start();
+                            }
+                            if (step >= 31)
+                            {
+                                aliveAtEnd = lens.MagnifierHandle != IntPtr.Zero && lens.Visible;
+                                timer.Stop();
+                                Application.ExitThread();
+                            }
+                            return;
+                        }
                         s.Shape = shapes[step % shapes.Length];
                         s.Frame = frames[step % frames.Length];
                         s.Colors = colors[step % colors.Length];
@@ -185,11 +209,6 @@ namespace MagniGlow
                         lens.ApplySettings(s);
                         if (step == 8) lens.ToggleAreaLock();
                         if (step == 10) { lens.HideLens(); lens.ShowLens(); }
-                        if (step >= 16)
-                        {
-                            timer.Stop();
-                            Application.ExitThread();
-                        }
                     }
                     catch (Exception ex)
                     {
@@ -203,11 +222,22 @@ namespace MagniGlow
                 timer.Start();
                 Application.Run();
                 if (error != null) Fail("Lens error: " + error);
-                Check(lens.Ticks > 20, "Lens animation loop ran (" + lens.Ticks + " frames)");
-                Check(lens.MagnifierHandle != IntPtr.Zero, "Magnifier control alive after 16 setting changes");
-                lens.HideLens();
-                lens.Close();
-                lens.Dispose();
+                Check(aliveAtEnd, "Magnifier control alive and visible after 16 setting changes");
+                int frames = lens.Ticks - ticksAtSteady;
+                double secs = steady.Elapsed.TotalSeconds;
+                double fps = secs > 0 ? frames / secs : 0;
+                double msPerFrame = frames > 0 ? (lens.WorkSeconds - workAtSteady) * 1000 / frames : 0;
+                Out.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "[INFO] Steady frame rate: {0:0.0} fps ({1} frames in {2:0.00}s), update work {3:0.00} ms/frame",
+                    fps, frames, secs, msPerFrame));
+                Check(fps >= 5, "Lens keeps updating in steady state");
+                Check(msPerFrame < 8, "Frame update work is light");
+                if (!lens.IsDisposed)
+                {
+                    lens.HideLens();
+                    lens.Close();
+                    lens.Dispose();
+                }
                 Ok("Lens closed cleanly");
             }
             finally
