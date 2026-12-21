@@ -5,6 +5,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
+using System.Diagnostics;
+using System.Collections.Generic;
+using MagniGlow.UI;
 
 namespace MagniGlow
 {
@@ -16,6 +19,46 @@ namespace MagniGlow
     internal static class SelfTest
     {
         private static readonly StringBuilder Out = new StringBuilder();
+        private static string _outFile;
+
+        private static void Flush()
+        {
+            try { lock (Out) File.WriteAllText(_outFile, Out.ToString(), Encoding.UTF8); } catch { /* ignore */ }
+        }
+
+        private static void Step(string name)
+        {
+            Out.AppendLine("[STEP] " + name);
+            Flush();
+        }
+
+        /// <summary>If the test freezes, write where the main thread is stuck and exit.</summary>
+        private static void StartWatchdog(int seconds)
+        {
+            var main = System.Threading.Thread.CurrentThread;
+            var t = new System.Threading.Thread(() =>
+            {
+                System.Threading.Thread.Sleep(seconds * 1000);
+                string stack = "(unavailable)";
+                try
+                {
+#pragma warning disable 618
+                    main.Suspend();
+                    try { stack = new StackTrace(main, true).ToString(); }
+                    finally { main.Resume(); }
+#pragma warning restore 618
+                }
+                catch (Exception ex)
+                {
+                    stack = "stack capture failed: " + ex.Message;
+                }
+                Out.AppendLine("[FAIL] Self-test froze. Main thread stack:");
+                Out.AppendLine(stack);
+                Flush();
+                Environment.Exit(5);
+            }) { IsBackground = true };
+            t.Start();
+        }
         private static int _code;
 
         private static void Ok(string m) => Out.AppendLine("[OK]   " + m);
@@ -32,23 +75,44 @@ namespace MagniGlow
             else Fail(m);
         }
 
-        public static int Run(string outFile)
+        private static string _shots;
+
+        public static int Run(string outFile, string shotsDir)
         {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Neon.InitScale();
+            _outFile = outFile;
+            StartWatchdog(90);
+            if (!string.IsNullOrEmpty(shotsDir))
+            {
+                try { Directory.CreateDirectory(shotsDir); _shots = shotsDir; } catch { _shots = null; }
+            }
 
             Out.AppendLine("MagniGlow self-test " + Assembly.GetExecutingAssembly().GetName().Version);
             Out.AppendLine("64-bit process: " + Environment.Is64BitProcess + ", 64-bit OS: " + Environment.Is64BitOperatingSystem +
                            ", OS: " + Environment.OSVersion);
             try
             {
+                Step("TestStrings");
                 TestStrings();
+                Step("TestSettings");
                 TestSettings();
+                Step("TestZoomSteps");
                 TestZoomSteps();
+                Step("TestIcon");
                 TestIcon();
+                Step("TestShapeSizes");
+                TestShapeSizes();
+                Step("TestSprite");
+                TestSprite();
+                Step("TestSettingsForms");
                 TestSettingsForms();
+                Step("TestLens");
                 TestLens();
+                Step("TestTrayApp");
+                TestTrayApp();
             }
             catch (Exception ex)
             {
@@ -127,18 +191,148 @@ namespace MagniGlow
             }
         }
 
+        private static void TestShapeSizes()
+        {
+            var s = new Settings { Shape = LensShape.Circle, Width = 300, Height = 300 };
+            s.SwitchShape(LensShape.Strip);
+            bool stripDefault = s.Width == 640 && s.Height == 110;
+            s.Width = 700;
+            s.Height = 130;
+            s.SwitchShape(LensShape.Circle);
+            bool circleBack = s.Width == 300 && s.Height == 300;
+            s.SwitchShape(LensShape.Strip);
+            bool stripBack = s.Width == 700 && s.Height == 130;
+            s.SwitchShape(LensShape.Square);
+            s.Width = 260;
+            s.Clamp();
+            Check(stripDefault && circleBack && stripBack && s.Height == 260,
+                "Each shape remembers its own size; Circle/Square stay square");
+        }
+
+        private static void TestSprite()
+        {
+            var frames = BoySprite.Frames;
+            bool ok = frames.Length == BoySprite.FrameCount && frames.All(f => f.Width > 100 && f.Height > 200);
+            int transparentCorners = 0;
+            if (ok)
+            {
+                var f = frames[0];
+                foreach (var pt in new[] { new Point(1, 1), new Point(f.Width - 2, 1) })
+                    if (f.GetPixel(pt.X, pt.Y).A < 30) transparentCorners++;
+            }
+            Check(ok && transparentCorners == 2, "Animated character: " + frames.Length + " frames, background removed");
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct MSG
+        {
+            public IntPtr hwnd;
+            public int message;
+            public IntPtr wParam, lParam;
+            public int time, x, y;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool PeekMessage(out MSG msg, IntPtr hwnd, int min, int max, int remove);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool TranslateMessage(ref MSG msg);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr DispatchMessage(ref MSG msg);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+
+        /// <summary>Processes messages for a fixed time (never longer), and reports message storms.</summary>
+        internal static void Pump(int ms)
+        {
+            var sw = Stopwatch.StartNew();
+            var counts = new Dictionary<string, int>();
+            int total = 0;
+            while (sw.ElapsedMilliseconds < ms)
+            {
+                if (PeekMessage(out MSG m, IntPtr.Zero, 0, 0, 1))
+                {
+                    total++;
+                    {
+                        var cls = new StringBuilder(64);
+                        GetClassName(m.hwnd, cls, 64);
+                        string key = "0x" + m.message.ToString("X4") + " " + cls;
+                        counts.TryGetValue(key, out int c);
+                        counts[key] = c + 1;
+                    }
+                    TranslateMessage(ref m);
+                    DispatchMessage(ref m);
+                }
+                else
+                {
+                    System.Threading.Thread.Sleep(5);
+                }
+            }
+            if (total > ms / 4)
+            {
+                Out.AppendLine("[INFO] busy queue: " + total + " messages in " + ms + " ms; top: " +
+                               string.Join(", ", counts.OrderByDescending(kv => kv.Value).Take(5).Select(kv => kv.Key + " x" + kv.Value)));
+                Flush();
+            }
+        }
+
+        internal static void Shot(Rectangle r, string name)
+        {
+            if (_shots == null || r.Width <= 0 || r.Height <= 0) return;
+            try
+            {
+                using (var bmp = new Bitmap(r.Width, r.Height))
+                {
+                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                    var codec = System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders()
+                        .First(c => c.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid);
+                    using (var ps = new System.Drawing.Imaging.EncoderParameters(1))
+                    {
+                        ps.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
+                        bmp.Save(Path.Combine(_shots, name + ".jpg"), codec, ps);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Out.AppendLine("[INFO] screenshot " + name + " failed: " + ex.Message);
+            }
+        }
+
         private static void TestSettingsForms()
         {
             foreach (var lang in new[] { "ar", "en" })
             {
                 L.Code = lang;
                 int changes = 0;
-                var s = new Settings { Language = lang };
-                using (var f = new SettingsForm(s, null, () => changes++, () => { }))
+                var s = new Settings { Language = lang, Shape = LensShape.Strip, Width = 640, Height = 110 };
+                var cb = new SettingsCallbacks { Changed = () => changes++ };
+                using (var f = new SettingsForm(s, AppIcon.Load(new Size(32, 32)), cb, 0))
                 {
-                    var h = f.Handle;
-                    f.CreateControl();
-                    Check(h != IntPtr.Zero && changes == 0, "Settings window builds (" + lang + ") without firing changes");
+                    f.StartPosition = FormStartPosition.Manual;
+                    f.Location = new Point(10, 10);
+                    f.TopMost = true;
+                    f.Show();
+                    Pump(300);
+                    Check(f.Handle != IntPtr.Zero && changes == 0, "Neon settings window builds (" + lang + ") without firing changes");
+                    for (int i = 0; i < f.PageCount; i++)
+                    {
+                        f.SelectTab(i);
+                        Pump(350);
+                        Out.AppendLine("[INFO] " + lang + " " + f.LayoutReport(i));
+                        Flush();
+                        Shot(f.Bounds, "settings-" + lang + "-" + i);
+                    }
+                    f.SelectTab(0);
+                    s.Mode = LensMode.Fixed;
+                    s.Pinned = true;
+                    s.Zoom = 3.5;
+                    f.SyncFromSettings();
+                    Pump(100);
+                    Check(changes == 0, "Syncing the window from settings does not loop back (" + lang + ")");
+                    f.Close();
                 }
             }
             L.Code = "ar";
@@ -288,6 +482,8 @@ namespace MagniGlow
                         lens.ApplySettings(s);
                         if (step == 8) lens.ToggleAreaLock();
                         if (step == 10) { lens.HideLens(); lens.ShowLens(); }
+                        if (step == 12) lens.SetResizeMode(true);
+                        if (step == 15) lens.SetResizeMode(false);
                     }
                     catch (Exception ex)
                     {
@@ -328,6 +524,158 @@ namespace MagniGlow
             }
             finally
             {
+                NativeMethods.MagUninitialize();
+            }
+        }
+
+        /// <summary>Runs timed steps inside a real message loop (Application.Run), like the real program.</summary>
+        private static void RunScript(List<KeyValuePair<int, Action>> steps)
+        {
+            int index = 0;
+            var clock = Stopwatch.StartNew();
+            long due = steps.Count > 0 ? steps[0].Key : 0;
+            Exception error = null;
+            var timer = new Timer { Interval = 20 };
+            timer.Tick += (o, e) =>
+            {
+                if (clock.ElapsedMilliseconds < due) return;
+                try
+                {
+                    steps[index].Value();
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                    index = steps.Count;
+                }
+                index++;
+                if (index >= steps.Count)
+                {
+                    timer.Stop();
+                    Application.ExitThread();
+                    return;
+                }
+                due = clock.ElapsedMilliseconds + steps[index].Key;
+            };
+            timer.Start();
+            Application.Run();
+            timer.Dispose();
+            if (error != null) Fail("Script step error: " + error);
+        }
+
+        private static void TestTrayApp()
+        {
+            if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess) return;
+            if (!NativeMethods.MagInitialize()) return;
+            TrayApp app = null;
+            Form target = null;
+            try
+            {
+                var screen = Screen.PrimaryScreen.WorkingArea;
+                target = new Form
+                {
+                    FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual,
+                    Bounds = new Rectangle(screen.Left + screen.Width / 2 - 260, screen.Bottom - 200, 520, 160),
+                    BackColor = Color.White, ShowInTaskbar = false, TopMost = true
+                };
+                var font = new Font("Segoe UI", 20f, FontStyle.Bold);
+                target.Paint += (o, e) =>
+                    TextRenderer.DrawText(e.Graphics, "20/12/2026   1,234,567", font, target.ClientRectangle,
+                        Color.FromArgb(20, 20, 60), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                target.Show();
+
+                var s = new Settings
+                {
+                    Language = "ar", FirstRun = false, LensVisible = true, Mode = LensMode.Fixed,
+                    FixedX = screen.Left + 40, FixedY = screen.Top + 40, Shape = LensShape.Circle, Width = 300, Height = 300,
+                    Frame = FrameStyle.Animated, FrameThickness = 8, ShowCursor = false
+                };
+                L.Code = "ar";
+                Step("tray: create");
+                app = new TrayApp(s, true);
+                var a = app;
+                a.Lens.LockAreaAt(new Point(target.Left + target.Width / 2, target.Top + target.Height / 2));
+
+                var steps = new List<KeyValuePair<int, Action>>();
+                void Add(int delay, string name, Action act) =>
+                    steps.Add(new KeyValuePair<int, Action>(delay, () => { Step("tray: " + name); act(); }));
+
+                int w0 = 0, h0 = 0;
+                Add(300, "width", () => { w0 = s.Width; a.AdjustWidth(1); });
+                Add(150, "check width", () => Check(s.Width > w0 && s.Height == s.Width, "Ctrl+Alt+→ makes a circle bigger and keeps it round"));
+                Add(100, "preset", () => a.ApplyPreset(0));
+                Add(250, "check preset", () =>
+                {
+                    Check(s.Shape == LensShape.Strip && s.Width == 640 && s.Height == 110 && a.Lens.Width == 640 && a.Lens.Height == 110,
+                        "Preset 'text line' gives a 640×110 reading strip");
+                    h0 = s.Height;
+                    a.AdjustHeight(1);
+                });
+                Add(150, "check height", () =>
+                {
+                    Check(s.Height > h0 && s.Width == 640, "Ctrl+Alt+↑ changes only the height");
+                    a.AdjustHeight(-1);
+                });
+                Add(150, "resize on", () => a.SetResizeMode(true));
+                Add(350, "resize shot", () =>
+                {
+                    Check(a.Lens.InResizeMode, "Resize mode turns on");
+                    var b = a.Lens.Bounds;
+                    var both = Rectangle.Union(b, a.OsdWindow.Visible ? a.OsdWindow.Bounds : b);
+                    Shot(Rectangle.Inflate(both, 16, 16), "resize-mode-strip");
+                });
+                foreach (LensShape shape in Enum.GetValues(typeof(LensShape)))
+                {
+                    var sh = shape;
+                    Add(100, "shape " + sh, () =>
+                    {
+                        s.SwitchShape(sh);
+                        if (sh == LensShape.Strip) { s.Width = 640; s.Height = 110; }
+                        a.Apply();
+                    });
+                    Add(300, "shot " + sh, () =>
+                    {
+                        Shot(Rectangle.Inflate(a.Lens.Bounds, 12, 12), "shape-" + sh);
+                        if (Settings.IsSquare(sh) && a.Lens.Width != a.Lens.Height) Fail("Shape " + sh + " should be square");
+                    });
+                }
+                Add(100, "resize off", () => a.SetResizeMode(false));
+                Add(250, "check resize off", () =>
+                {
+                    Ok("All " + Enum.GetValues(typeof(LensShape)).Length + " lens shapes render in resize mode");
+                    Check(!a.Lens.InResizeMode, "Resize mode turns off");
+                    a.Menu.Show(new Point(screen.Left + 420, screen.Top + 30));
+                });
+                Add(450, "menu shot", () =>
+                {
+                    Shot(a.Menu.Bounds, "tray-menu-ar");
+                    a.Menu.Close();
+                    a.OpenSettings(new Point(screen.Right - Neon.Px(420), screen.Top + 10));
+                });
+                Add(450, "settings", () =>
+                {
+                    Check(a.SettingsWindow != null && a.SettingsWindow.Visible, "Settings window opens from the tray app");
+                    a.SettingsWindow.SelectTab(1);
+                });
+                Add(200, "preset from window", () => a.ApplyPreset(1));
+                Add(400, "settings shot", () =>
+                {
+                    Shot(a.SettingsWindow.Bounds, "settings-live-after-preset");
+                    Check(s.Shape == LensShape.Pill, "Preset from the settings window applies");
+                    a.Shutdown();
+                });
+
+                RunScript(steps);
+                Ok("Tray app ran inside a real message loop without freezing");
+            }
+            catch (Exception ex)
+            {
+                Fail("Tray app test error: " + ex);
+            }
+            finally
+            {
+                app?.Shutdown();
+                if (target != null && !target.IsDisposed) target.Dispose();
                 NativeMethods.MagUninitialize();
             }
         }

@@ -48,9 +48,10 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $PWD 'selftest-x64.txt'
-          $p = Start-Process -FilePath 'out/x64/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $shots = Join-Path $PWD 'shots-x64'
+          $p = Start-Process -FilePath 'out/x64/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
           $code = $p.ExitCode
           Write-Host "exit code: $code"
@@ -61,13 +62,27 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $PWD 'selftest-x86.txt'
-          $p = Start-Process -FilePath 'out/x86/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $shots = Join-Path $PWD 'shots-x86'
+          $p = Start-Process -FilePath 'out/x86/MagniGlow.exe' -ArgumentList '--selftest', "`"$out`"", "`"$shots`"" -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'self-test timed out' }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw 'self-test timed out' }
           if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Host 'no self-test output' }
           $code = $p.ExitCode
           Write-Host "exit code: $code"
           if ($code -ne 0 -and $code -ne 2) { throw "self-test failed ($code)" }
+
+      - name: Print screenshots (for review)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem shots-x64 -Filter *.jpg -ErrorAction SilentlyContinue | ForEach-Object {
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            Write-Host "SHOT-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) {
+              Write-Host ("SHOTDATA " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i)))
+            }
+            Write-Host "SHOT-END $($_.Name)"
+          }
 
       - name: Package
         shell: pwsh
@@ -83,6 +98,12 @@ jobs:
           path: |
             dist/*.exe
             selftest-*.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots-*/*.jpg
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

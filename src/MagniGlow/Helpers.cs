@@ -24,9 +24,16 @@ namespace MagniGlow
 
         public bool Register(int id, int modifiers, Keys key)
         {
+            if (_ids.Contains(id)) return true;
             bool ok = RegisterHotKey(Handle, id, modifiers, (int)key);
             if (ok) _ids.Add(id);
             return ok;
+        }
+
+        public void Unregister(int id)
+        {
+            if (!_ids.Remove(id)) return;
+            UnregisterHotKey(Handle, id);
         }
 
         protected override void WndProc(ref Message m)
