@@ -159,22 +159,6 @@ namespace MagniGlow
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int RegisterWindowMessage(string lpString);
 
-        public const int WM_NCLBUTTONDOWN = 0x00A1;
-        public const int HTCLIENT = 1;
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool ReleaseCapture();
-
-        [DllImport("user32.dll")]
-        public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("dwmapi.dll")]
-        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
-        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
-        public static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
-
         // ---- gdi32 ----
         [DllImport("gdi32.dll")]
         public static extern IntPtr CreateEllipticRgn(int x1, int y1, int x2, int y2);

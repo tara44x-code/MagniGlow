@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 
 namespace MagniGlow
 {
     public enum LensMode { Follow, Fixed }
-    public enum LensShape { Circle, Rounded, Rectangle, Square, Ellipse, Pill, Strip }
+    public enum LensShape { Circle, Rounded, Rectangle }
     public enum FrameStyle { Static, Animated, Pulse, Rainbow }
     public enum ColorMode { Normal, Inverted, Grayscale, InvertedGray }
 
@@ -28,7 +27,7 @@ namespace MagniGlow
         public bool Pinned = false;
         public LensShape Shape = LensShape.Circle;
         public int Width = 320;
-        public int Height = 320;
+        public int Height = 200;
         public int FixedX = int.MinValue;
         public int FixedY = int.MinValue;
         public double Zoom = 2.0;
@@ -42,8 +41,6 @@ namespace MagniGlow
         public bool ShowCursor = true;
         public bool LensVisible = true;
         public bool FirstRun = true;
-        /// <summary>Remembered size of each shape, e.g. "Circle=320x320;Strip=640x110".</summary>
-        public string ShapeSizes = "";
 
         private static FieldInfo[] Fields => typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Instance);
 
@@ -51,59 +48,6 @@ namespace MagniGlow
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MagniGlow");
 
         public static string DefaultPath => Path.Combine(DefaultDirectory, "settings.ini");
-
-        /// <summary>Circle and Square always have width == height.</summary>
-        public static bool IsSquare(LensShape shape) => shape == LensShape.Circle || shape == LensShape.Square;
-
-        public static Size DefaultSize(LensShape shape)
-        {
-            switch (shape)
-            {
-                case LensShape.Circle: return new Size(320, 320);
-                case LensShape.Square: return new Size(300, 300);
-                case LensShape.Pill: return new Size(360, 110);
-                case LensShape.Strip: return new Size(640, 110);
-                default: return new Size(420, 240);
-            }
-        }
-
-        private Dictionary<LensShape, Size> ReadShapeSizes()
-        {
-            var map = new Dictionary<LensShape, Size>();
-            foreach (var part in (ShapeSizes ?? "").Split(';'))
-            {
-                var kv = part.Split('=');
-                if (kv.Length != 2) continue;
-                var wh = kv[1].Split('x');
-                if (wh.Length == 2 && Enum.TryParse(kv[0], out LensShape sh) && Enum.IsDefined(typeof(LensShape), sh) &&
-                    int.TryParse(wh[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int w) &&
-                    int.TryParse(wh[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int h))
-                    map[sh] = new Size(Util.Clamp(w, MinSize, MaxSize), Util.Clamp(h, MinSize, MaxSize));
-            }
-            return map;
-        }
-
-        /// <summary>Stores the current width/height as the size of the current shape.</summary>
-        public void RememberSize()
-        {
-            var map = ReadShapeSizes();
-            map[Shape] = new Size(Width, IsSquare(Shape) ? Width : Height);
-            ShapeSizes = string.Join(";", map.Select(p => p.Key + "=" + p.Value.Width.ToString(CultureInfo.InvariantCulture) +
-                                                          "x" + p.Value.Height.ToString(CultureInfo.InvariantCulture)));
-        }
-
-        /// <summary>Changes the shape and restores the size last used with it.</summary>
-        public void SwitchShape(LensShape shape)
-        {
-            if (shape == Shape) return;
-            RememberSize();
-            Shape = shape;
-            var map = ReadShapeSizes();
-            Size sz = map.TryGetValue(shape, out var saved) ? saved : DefaultSize(shape);
-            Width = sz.Width;
-            Height = sz.Height;
-            Clamp();
-        }
 
         public void Clamp()
         {
@@ -118,7 +62,6 @@ namespace MagniGlow
             if (!Enum.IsDefined(typeof(LensShape), Shape)) Shape = LensShape.Circle;
             if (!Enum.IsDefined(typeof(FrameStyle), Frame)) Frame = FrameStyle.Animated;
             if (!Enum.IsDefined(typeof(ColorMode), Colors)) Colors = ColorMode.Normal;
-            if (IsSquare(Shape)) Height = Width;
         }
 
         /// <summary>Copies every setting from another instance (keeps this object's identity).</summary>
